@@ -90,6 +90,8 @@ ventBtn.addEventListener("touchstart", (e) => {
 window.addEventListener("touchend", () => {
   state.venting = false;
 });
+
+panelToggle.addEventListener("click", () => {
   const collapsed = pyrometerPanel.classList.toggle("collapsed");
   panelToggle.textContent = collapsed ? "+" : "−";
 });
@@ -115,6 +117,11 @@ const state = {
   venting: false,
   flashlightOn: true,
   flicker: 1,
+  spotlight: {
+    angle: 0,
+    speed: 1.05, // radians per second (controlled circular sweep)
+    autoRotate: true,
+  },
   promptText: "",
   toastText: "",
   toastTimer: 0,
@@ -403,6 +410,10 @@ window.addEventListener("keydown", (e) => {
     const collapsed = pyrometerPanel.classList.toggle("collapsed");
     panelToggle.textContent = collapsed ? "+" : "−";
   }
+  if (key === "r" && state.running) {
+    state.spotlight.autoRotate = !state.spotlight.autoRotate;
+    showToast(state.spotlight.autoRotate ? "SPOTLIGHT: AUTO ROTATE" : "SPOTLIGHT: MANUAL AIM");
+  }
 });
 
 window.addEventListener("keyup", (e) => {
@@ -513,7 +524,13 @@ function update(dt) {
     state.toastTimer = Math.max(0, state.toastTimer - dt);
   }
 
-  p.angle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
+  if (state.spotlight.autoRotate) {
+    state.spotlight.angle = (state.spotlight.angle + state.spotlight.speed * dt) % (Math.PI * 2);
+    p.angle = state.spotlight.angle;
+  } else {
+    p.angle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
+    state.spotlight.angle = p.angle;
+  }
 
   // Flashlight battery drain & horror-style flicker
   if (state.flashlightOn && state.battery > 0) {
@@ -803,8 +820,9 @@ function drawDarkness() {
     ctx.fill();
   }
 
-  // Flashlight cone (modulated by flicker)
+  // Rotating flashlight spotlight cone (follows controlled circular movement)
   if (state.flashlightOn && state.battery > 0 && state.flicker > 0.05) {
+    const beamAngle = state.spotlight.angle;
     const range = 340 * (0.85 + state.flicker * 0.15);
     const spread = Math.PI / 6;
     const beam = ctx.createRadialGradient(p.x, p.y, 12, p.x, p.y, range);
@@ -814,7 +832,7 @@ function drawDarkness() {
     ctx.fillStyle = beam;
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
-    ctx.arc(p.x, p.y, range, p.angle - spread, p.angle + spread);
+    ctx.arc(p.x, p.y, range, beamAngle - spread, beamAngle + spread);
     ctx.closePath();
     ctx.fill();
   }
@@ -831,6 +849,7 @@ function drawHorrorAtmosphere() {
   if (state.flashlightOn && state.battery > 0 && state.flicker > 0.05) {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
+    const beamAngle = state.spotlight.angle;
     const range = 320;
     const spread = Math.PI / 6;
     const haze = ctx.createRadialGradient(p.x, p.y, 8, p.x, p.y, range);
@@ -840,7 +859,7 @@ function drawHorrorAtmosphere() {
     ctx.fillStyle = haze;
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
-    ctx.arc(p.x, p.y, range, p.angle - spread, p.angle + spread);
+    ctx.arc(p.x, p.y, range, beamAngle - spread, beamAngle + spread);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
