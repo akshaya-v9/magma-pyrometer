@@ -1,6 +1,9 @@
 const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 
+let viewportWidth = window.innerWidth;
+let viewportHeight = window.innerHeight;
+
 const hud = document.getElementById("hud");
 const overlay = document.getElementById("overlay");
 const startBtn = document.getElementById("start-btn");
@@ -26,11 +29,17 @@ const state = {
 };
 
 function resize() {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
+  const dpr = window.devicePixelRatio || 1;
+  viewportWidth = window.innerWidth;
+  viewportHeight = window.innerHeight;
+
+  canvas.width = Math.floor(viewportWidth * dpr);
+  canvas.height = Math.floor(viewportHeight * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
   if (!state.running) {
-    state.player.x = canvas.width / 2;
-    state.player.y = canvas.height / 2;
+    state.player.x = viewportWidth / 2;
+    state.player.y = viewportHeight / 2;
   }
 }
 
@@ -59,8 +68,8 @@ window.addEventListener("mousemove", (e) => {
 startBtn.addEventListener("click", () => {
   state.running = true;
   state.lastTime = performance.now();
-  state.player.x = canvas.width / 2;
-  state.player.y = canvas.height / 2;
+  state.player.x = viewportWidth / 2;
+  state.player.y = viewportHeight / 2;
   state.battery = 100;
   state.flashlightOn = true;
 
@@ -85,8 +94,8 @@ function update(dt) {
     p.y += (dy / len) * p.speed * dt;
   }
 
-  p.x = Math.max(p.radius, Math.min(canvas.width - p.radius, p.x));
-  p.y = Math.max(p.radius, Math.min(canvas.height - p.radius, p.y));
+  p.x = Math.max(p.radius, Math.min(viewportWidth - p.radius, p.x));
+  p.y = Math.max(p.radius, Math.min(viewportHeight - p.radius, p.y));
   p.angle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
 
   if (state.flashlightOn && state.battery > 0) {
@@ -103,13 +112,13 @@ function drawGrid() {
   ctx.strokeStyle = "#181212";
   ctx.lineWidth = 1;
   ctx.beginPath();
-  for (let x = 0; x < canvas.width; x += step) {
+  for (let x = 0; x < viewportWidth; x += step) {
     ctx.moveTo(x, 0);
-    ctx.lineTo(x, canvas.height);
+    ctx.lineTo(x, viewportHeight);
   }
-  for (let y = 0; y < canvas.height; y += step) {
+  for (let y = 0; y < viewportHeight; y += step) {
     ctx.moveTo(0, y);
-    ctx.lineTo(canvas.width, y);
+    ctx.lineTo(viewportWidth, y);
   }
   ctx.stroke();
 }
@@ -118,7 +127,7 @@ function drawDarkness() {
   const p = state.player;
   ctx.save();
   ctx.fillStyle = "rgba(4, 3, 4, 0.94)";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, viewportWidth, viewportHeight);
 
   ctx.globalCompositeOperation = "destination-out";
 
@@ -152,7 +161,7 @@ function drawDarkness() {
 
 function render() {
   ctx.fillStyle = "#0e0b0b";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, viewportWidth, viewportHeight);
 
   drawGrid();
 
