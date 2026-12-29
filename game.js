@@ -252,6 +252,9 @@ resize();
 
 window.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
+    e.preventDefault();
+  }
   keys.add(key);
 
   if (key === "f" && state.running) {
@@ -261,6 +264,10 @@ window.addEventListener("keydown", (e) => {
 
 window.addEventListener("keyup", (e) => {
   keys.delete(e.key.toLowerCase());
+});
+
+window.addEventListener("blur", () => {
+  keys.clear();
 });
 
 window.addEventListener("mousemove", (e) => {
