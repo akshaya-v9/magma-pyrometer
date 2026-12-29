@@ -263,6 +263,49 @@ body {
   color: #f0e4d6;
 }
 
+.dual-kiln-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 96, 36, 0.18);
+}
+
+.kiln-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.k-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: #ffb88c;
+}
+
+#vent-a-btn,
+#vent-b-btn {
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: #d6fff4;
+  background: rgba(38, 230, 184, 0.12);
+  border: 1px solid rgba(38, 230, 184, 0.45);
+  cursor: pointer;
+}
+
+#vent-a-btn.active,
+#vent-b-btn.active,
+#vent-a-btn:hover,
+#vent-b-btn:hover {
+  background: #26e6b8;
+  color: #07120f;
+}
+
 .panel-actions {
   margin-top: 10px;
   padding-top: 8px;

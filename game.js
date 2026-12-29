@@ -16,11 +16,17 @@ const pyroStatus = document.getElementById("pyro-status");
 const filamentButtons = Array.from(document.querySelectorAll(".filament"));
 const controlsHint = document.getElementById("controls-hint");
 const objectiveBanner = document.getElementById("objective-banner");
+const levelLabel = document.getElementById("level-label");
+const zoneName = document.getElementById("zone-name");
 const overlay = document.getElementById("overlay");
 const startBtn = document.getElementById("start-btn");
 const batteryFill = document.getElementById("battery-fill");
 const coreFill = document.getElementById("core-fill");
 const ventBtn = document.getElementById("vent-btn");
+const kilnATempEl = document.getElementById("kiln-a-temp");
+const kilnBTempEl = document.getElementById("kiln-b-temp");
+const ventABtn = document.getElementById("vent-a-btn");
+const ventBBtn = document.getElementById("vent-b-btn");
 const tempValue = document.getElementById("temp-value");
 
 const filamentColors = [
@@ -73,7 +79,13 @@ filamentButtons.forEach((btn, idx) => {
     if (matched === filamentState.length) {
       state.battery = Math.min(100, state.battery + 20);
       showToast("SPECTRUM MATCHED! (+20% BATTERY)");
-      objectiveBanner.textContent = "LEVEL 1 COMPLETE — PYROMETER STABILIZED";
+      if (state.level === 1 && envObjects.beacon.calibrated && !state.level1Won) {
+        state.level1Won = true;
+        objectiveBanner.textContent = "LEVEL 1 COMPLETE — ENTERING SPLIT LANES...";
+        setTimeout(startLevel2, 1200);
+      } else if (state.level === 1) {
+        objectiveBanner.textContent = "OBJECTIVE: Approach the pyrometer beacon and press [E]";
+      }
       setTimeout(randomizeTargets, 700);
     }
   });
@@ -84,6 +96,14 @@ ventBtn.addEventListener("mousedown", () => {
 });
 window.addEventListener("mouseup", () => {
   state.venting = false;
+  state.ventingA = false;
+  state.ventingB = false;
+});
+ventABtn.addEventListener("mousedown", () => {
+  state.ventingA = true;
+});
+ventBBtn.addEventListener("mousedown", () => {
+  state.ventingB = true;
 });
 ventBtn.addEventListener("touchstart", (e) => {
   e.preventDefault();
@@ -110,11 +130,18 @@ const mouse = { x: 0, y: 0 };
 
 const state = {
   running: false,
+  level: 1,
+  level1Won: false,
+  level2Won: false,
   lastTime: 0,
   elapsed: 0,
   battery: 100,
   temperature: 37,
   kilnTemp: 42,
+  kilnATemp: 45,
+  kilnBTemp: 48,
+  ventingA: false,
+  ventingB: false,
   coreIntegrity: 100,
   venting: false,
   flashlightOn: true,
@@ -162,6 +189,10 @@ const basaltColumns = [
 const envObjects = {
   beacon: { rx: 0.68, ry: 0.58, calibrated: false },
   crate: { rx: 0.31, ry: 0.62, looted: false },
+  kilns: [
+    { id: "KILN A", rx: 0.76, ry: 0.28, stabilized: false },
+    { id: "KILN B", rx: 0.76, ry: 0.72, stabilized: false },
+  ],
   vents: [
     { rx: 0.52, ry: 0.31 },
     { rx: 0.78, ry: 0.84 },
@@ -379,6 +410,23 @@ function tryInteract() {
     objectiveBanner.textContent = "OBJECTIVE: Match all 4 filament colors on the pyrometer panel";
     return;
   }
+
+  if (state.level === 2) {
+    for (const kiln of envObjects.kilns) {
+      const kx = kiln.rx * w;
+      const ky = kiln.ry * h;
+      if (!kiln.stabilized && Math.hypot(p.x - kx, p.y - ky) < 62) {
+        kiln.stabilized = true;
+        showToast(`${kiln.id} STABILIZED`);
+        if (envObjects.kilns.every((k) => k.stabilized)) {
+          state.level2Won = true;
+          objectiveBanner.textContent = "LEVEL 2 COMPLETE — BOTH KILNS STABILIZED";
+          showToast("ALL KILNS STABILIZED! VICTORY");
+        }
+        return;
+      }
+    }
+  }
 }
 
 function resolveCircleCollision(px, py, pr, ox, oy, or) {
@@ -518,9 +566,26 @@ function update(dt) {
 
   // Interaction prompt detection
   state.promptText = "";
-  if (!envObjects.crate.looted && Math.hypot(p.x - crateX, p.y - crateY) < 58) {
+  if (!envObjects.beacon.calibrated && Math.hypot(p.x - beaconX, p.y - beaconY) < 56) {
+    envObjects.beacon.calibrated = true;
+    showToast("PYROMETER BEACON CALIBRATED");
+    objectiveBanner.textContent = "OBJECTIVE: Match all 4 filament colors on the pyrometer panel";
+    return;
+  }
+
+  if (state.level === 2) {
+    for (const kiln of envObjects.kilns) {
+      const kx = kiln.rx * viewportWidth;
+      const ky = kiln.ry * viewportHeight;
+      if (!kiln.stabilized && Math.hypot(p.x - kx, p.y - ky) < 62) {
+        state.promptText = `[E] STABILIZE ${kiln.id}`;
+        break;
+      }
+    }
+  }
+  if (!state.promptText && !envObjects.crate.looted && Math.hypot(p.x - crateX, p.y - crateY) < 58) {
     state.promptText = "[E] OPEN CRATE";
-  } else if (!envObjects.beacon.calibrated && Math.hypot(p.x - beaconX, p.y - beaconY) < 56) {
+  } else if (!state.promptText && !envObjects.beacon.calibrated && Math.hypot(p.x - beaconX, p.y - beaconY) < 56) {
     state.promptText = "[E] CALIBRATE BEACON";
   }
 
@@ -592,6 +657,26 @@ function update(dt) {
       e.x = Math.random();
     }
   }
+
+  const ventingA = state.ventingA || keys.has("1");
+  const ventingB = state.ventingB || keys.has("2");
+  ventABtn.classList.toggle("active", ventingA);
+  ventBBtn.classList.toggle("active", ventingB);
+
+  if (state.level === 2) {
+    state.kilnATemp += (ventingA ? -34 : 3.2) * dt;
+    state.kilnBTemp += (ventingB ? -34 : 4.1) * dt;
+    state.kilnATemp = Math.max(30, Math.min(160, state.kilnATemp));
+    state.kilnBTemp = Math.max(30, Math.min(160, state.kilnBTemp));
+    if (state.kilnATemp > 95 || state.kilnBTemp > 95) {
+      state.coreIntegrity = Math.max(0, state.coreIntegrity - 7 * dt);
+    }
+  } else {
+    state.kilnATemp += (state.temperature - state.kilnATemp) * Math.min(1, dt * 2);
+    state.kilnBTemp += (state.temperature + 4 - state.kilnBTemp) * Math.min(1, dt * 2);
+  }
+  kilnATempEl.textContent = `${Math.round(state.kilnATemp)}°C`;
+  kilnBTempEl.textContent = `${Math.round(state.kilnBTemp)}°C`;
 
   batteryFill.style.width = `${state.battery.toFixed(1)}%`;
   coreFill.style.width = `${state.coreIntegrity.toFixed(1)}%`;
@@ -1171,12 +1256,80 @@ function drawInteractionUI() {
   }
 }
 
+function startLevel2() {
+  if (state.level === 2) return;
+  state.level = 2;
+  state.player.x = viewportWidth * 0.14;
+  state.player.y = viewportHeight * 0.5;
+  state.temperature = 45;
+  state.coreIntegrity = 100;
+  levelLabel.textContent = "LEVEL 2";
+  zoneName.textContent = "SPLIT LANES";
+  objectiveBanner.textContent = "OBJECTIVE: Stabilize KILN A (upper) and KILN B (lower) with [E]";
+  showToast("LEVEL 2: SPLIT VOLCANIC LANES");
+}
+
+function drawLevel2SplitLanes() {
+  if (state.level !== 2) return;
+  const w = viewportWidth;
+  const h = viewportHeight;
+
+  // Central basalt & magma divider creating upper and lower volcanic lanes
+  const divX = w * 0.28;
+  const divW = w * 0.62;
+  const divY = h * 0.5 - 18;
+  const divH = 36;
+
+  ctx.save();
+  ctx.fillStyle = "#120a09";
+  ctx.strokeStyle = "#ff5722";
+  ctx.lineWidth = 2;
+  ctx.fillRect(divX, divY, divW, divH);
+  ctx.strokeRect(divX, divY, divW, divH);
+
+  // Glowing molten seam along the divider
+  const pulse = 0.7 + Math.sin(state.elapsed * 3) * 0.3;
+  ctx.strokeStyle = `rgba(255, 160, 50, ${pulse.toFixed(2)})`;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(divX + 12, h * 0.5);
+  ctx.lineTo(divX + divW - 12, h * 0.5);
+  ctx.stroke();
+
+  // Two separate kiln targets (upper and lower lanes)
+  for (const kiln of envObjects.kilns) {
+    const kx = kiln.rx * w;
+    const ky = kiln.ry * h;
+    const glowColor = kiln.stabilized ? "#26e6b8" : "#ff6e32";
+
+    ctx.fillStyle = "#1c1311";
+    ctx.strokeStyle = glowColor;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(kx, ky, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = glowColor;
+    ctx.beginPath();
+    ctx.arc(kx, ky, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = '11px "Courier New", Courier, monospace';
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffe5cc";
+    ctx.fillText(kiln.stabilized ? `${kiln.id} OK` : kiln.id, kx, ky - 29);
+  }
+  ctx.restore();
+}
+
 function render() {
   drawCaveFloor();
   drawLavaChannel();
   drawMagmaPools();
   drawBasaltFormations();
   drawEnvironmentalObjects();
+  drawLevel2SplitLanes();
   drawPlayer();
   drawDarkness();
   drawHorrorAtmosphere();

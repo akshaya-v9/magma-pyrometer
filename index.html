@@ -32,8 +32,8 @@
       </div>
 
       <div class="hud-panel hud-right">
-        <span class="label">LEVEL 1</span>
-        <span class="value">TUTORIAL CAVERN</span>
+        <span id="level-label" class="label">LEVEL 1</span>
+        <span id="zone-name" class="value">TUTORIAL CAVERN</span>
       </div>
     </div>
 
@@ -70,6 +70,16 @@
             <span class="f-label">F-04</span>
             <span class="f-temp">37°C</span>
           </button>
+        </div>
+        <div class="dual-kiln-controls">
+          <div class="kiln-zone">
+            <span class="k-label">KILN A <span id="kiln-a-temp">45°C</span></span>
+            <button id="vent-a-btn" type="button" title="Hold 1 or click to vent Kiln A">VENT A [1]</button>
+          </div>
+          <div class="kiln-zone">
+            <span class="k-label">KILN B <span id="kiln-b-temp">48°C</span></span>
+            <button id="vent-b-btn" type="button" title="Hold 2 or click to vent Kiln B">VENT B [2]</button>
+          </div>
         </div>
         <div class="panel-actions">
           <span id="pyro-status">4 / 4 ACTIVE</span>
