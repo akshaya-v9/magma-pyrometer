@@ -25,6 +25,7 @@ const state = {
   battery: 100,
   temperature: 37,
   flashlightOn: true,
+  flicker: 1,
   player: {
     x: 0,
     y: 0,
@@ -302,10 +303,19 @@ function update(dt) {
   p.y = Math.max(margin + p.radius, Math.min(viewportHeight - margin - p.radius, p.y));
   p.angle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
 
-  // Flashlight battery drain
+  // Flashlight battery drain & horror-style flicker
   if (state.flashlightOn && state.battery > 0) {
     state.battery = Math.max(0, state.battery - dt * 2.2);
     if (state.battery === 0) state.flashlightOn = false;
+
+    const flickerChance = state.battery < 30 ? 0.14 : 0.025;
+    if (Math.random() < flickerChance) {
+      state.flicker = 0.25 + Math.random() * 0.55;
+    } else {
+      state.flicker += (1 - state.flicker) * Math.min(1, dt * 12);
+    }
+  } else {
+    state.flicker = 0;
   }
 
   // Ambient pyrometer reading rises near magma pools
@@ -506,13 +516,13 @@ function drawDarkness() {
     ctx.fill();
   }
 
-  // Flashlight cone
-  if (state.flashlightOn && state.battery > 0) {
-    const range = 340;
+  // Flashlight cone (modulated by flicker)
+  if (state.flashlightOn && state.battery > 0 && state.flicker > 0.05) {
+    const range = 340 * (0.85 + state.flicker * 0.15);
     const spread = Math.PI / 6;
     const beam = ctx.createRadialGradient(p.x, p.y, 12, p.x, p.y, range);
-    beam.addColorStop(0, "rgba(0, 0, 0, 1)");
-    beam.addColorStop(0.7, "rgba(0, 0, 0, 0.85)");
+    beam.addColorStop(0, `rgba(0, 0, 0, ${state.flicker.toFixed(2)})`);
+    beam.addColorStop(0.7, `rgba(0, 0, 0, ${(0.82 * state.flicker).toFixed(2)})`);
     beam.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = beam;
     ctx.beginPath();
@@ -523,6 +533,65 @@ function drawDarkness() {
   }
 
   ctx.restore();
+}
+
+function drawHorrorAtmosphere() {
+  const p = state.player;
+  const w = viewportWidth;
+  const h = viewportHeight;
+
+  // Warm volumetric flashlight haze
+  if (state.flashlightOn && state.battery > 0 && state.flicker > 0.05) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const range = 320;
+    const spread = Math.PI / 6;
+    const haze = ctx.createRadialGradient(p.x, p.y, 8, p.x, p.y, range);
+    haze.addColorStop(0, `rgba(255, 200, 130, ${(0.12 * state.flicker).toFixed(3)})`);
+    haze.addColorStop(0.6, `rgba(255, 130, 60, ${(0.04 * state.flicker).toFixed(3)})`);
+    haze.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = haze;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.arc(p.x, p.y, range, p.angle - spread, p.angle + spread);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Slow drifting cave fog/ash wisps
+  ctx.save();
+  for (let i = 0; i < 4; i++) {
+    const fx = ((state.elapsed * (10 + i * 4) + i * 320) % (w + 300)) - 150;
+    const fy = h * (0.2 + i * 0.2) + Math.sin(state.elapsed * 0.4 + i) * 18;
+    const fog = ctx.createRadialGradient(fx, fy, 10, fx, fy, 180);
+    fog.addColorStop(0, "rgba(35, 20, 18, 0.22)");
+    fog.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = fog;
+    ctx.beginPath();
+    ctx.arc(fx, fy, 180, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Crimson heat-danger pulse when temperature climbs near magma
+  if (state.temperature > 70) {
+    const danger = Math.min(1, (state.temperature - 70) / 100);
+    const pulse = 0.7 + Math.sin(state.elapsed * 6) * 0.3;
+    ctx.save();
+    const edge = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.62);
+    edge.addColorStop(0, "rgba(0, 0, 0, 0)");
+    edge.addColorStop(1, `rgba(180, 28, 6, ${(danger * 0.32 * pulse).toFixed(3)})`);
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
+  // Subtle film grain specks
+  ctx.fillStyle = "rgba(255, 230, 210, 0.035)";
+  for (let i = 0; i < 45; i++) {
+    ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+  }
 }
 
 function drawLavaChannel() {
@@ -673,6 +742,7 @@ function render() {
   drawEnvironmentalObjects();
   drawPlayer();
   drawDarkness();
+  drawHorrorAtmosphere();
   drawEmbers();
 }
 
