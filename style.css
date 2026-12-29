@@ -119,6 +119,147 @@ body {
   transition: width 0.1s linear;
 }
 
+#pyrometer-panel {
+  position: absolute;
+  right: 16px;
+  bottom: 52px;
+  width: 248px;
+  background: rgba(14, 9, 8, 0.88);
+  border: 1px solid rgba(255, 96, 36, 0.42);
+  box-shadow: 0 0 24px rgba(0, 0, 0, 0.75), inset 0 0 18px rgba(255, 68, 0, 0.08);
+  user-select: none;
+  z-index: 5;
+}
+
+#pyrometer-panel.collapsed .panel-body {
+  display: none;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 10px;
+  background: rgba(32, 16, 12, 0.9);
+  border-bottom: 1px solid rgba(255, 96, 36, 0.28);
+}
+
+.panel-title {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: #ff8c52;
+}
+
+#panel-toggle {
+  width: 20px;
+  height: 20px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  color: #f0e4d6;
+  background: transparent;
+  border: 1px solid rgba(255, 96, 36, 0.35);
+  cursor: pointer;
+}
+
+.panel-body {
+  padding: 12px 10px 10px;
+}
+
+.filaments {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.filament {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  background: rgba(20, 12, 10, 0.9);
+  border: 1px solid rgba(255, 96, 36, 0.22);
+  color: #d8c8b8;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.filament:hover {
+  border-color: rgba(255, 130, 60, 0.7);
+}
+
+.filament.off {
+  opacity: 0.42;
+}
+
+.tube {
+  position: relative;
+  width: 14px;
+  height: 54px;
+  background: #0d0807;
+  border: 1px solid #4a2e25;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+}
+
+.glow {
+  width: 100%;
+  height: 20%;
+  background: linear-gradient(180deg, #fff099 0%, #ff7b24 45%, #8a1d06 100%);
+  box-shadow: 0 0 12px rgba(255, 110, 36, 0.75);
+  transition: height 0.12s linear, opacity 0.12s linear;
+}
+
+.filament.off .glow {
+  opacity: 0.08;
+  box-shadow: none;
+}
+
+.f-label {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #ff9c66;
+}
+
+.f-temp {
+  font-size: 10px;
+  color: #f0e4d6;
+}
+
+.panel-actions {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 96, 36, 0.18);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#pyro-status {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #b8a696;
+}
+
+#calibrate-btn {
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: #fff3e8;
+  background: rgba(255, 87, 34, 0.18);
+  border: 1px solid #ff5722;
+  cursor: pointer;
+}
+
+#calibrate-btn:hover {
+  background: #ff5722;
+  color: #0b0706;
+}
+
 #controls-hint {
   position: absolute;
   bottom: 14px;

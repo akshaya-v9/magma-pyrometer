@@ -9,11 +9,50 @@ let viewportWidth = window.innerWidth;
 let viewportHeight = window.innerHeight;
 
 const hud = document.getElementById("hud");
+const pyrometerPanel = document.getElementById("pyrometer-panel");
+const panelToggle = document.getElementById("panel-toggle");
+const calibrateBtn = document.getElementById("calibrate-btn");
+const pyroStatus = document.getElementById("pyro-status");
+const filamentButtons = Array.from(document.querySelectorAll(".filament"));
 const controlsHint = document.getElementById("controls-hint");
 const overlay = document.getElementById("overlay");
 const startBtn = document.getElementById("start-btn");
 const batteryFill = document.getElementById("battery-fill");
 const tempValue = document.getElementById("temp-value");
+
+const filamentState = [
+  { active: true, offset: 0 },
+  { active: true, offset: 12 },
+  { active: true, offset: -6 },
+  { active: true, offset: 24 },
+];
+
+filamentButtons.forEach((btn, idx) => {
+  btn.addEventListener("click", () => {
+    filamentState[idx].active = !filamentState[idx].active;
+    btn.classList.toggle("off", !filamentState[idx].active);
+    updatePyroStatus();
+  });
+});
+
+function updatePyroStatus() {
+  const activeCount = filamentState.filter((f) => f.active).length;
+  pyroStatus.textContent = `${activeCount} / ${filamentState.length} ACTIVE`;
+}
+
+panelToggle.addEventListener("click", () => {
+  const collapsed = pyrometerPanel.classList.toggle("collapsed");
+  panelToggle.textContent = collapsed ? "+" : "−";
+});
+
+calibrateBtn.addEventListener("click", () => {
+  filamentState.forEach((f, idx) => {
+    f.active = true;
+    filamentButtons[idx].classList.remove("off");
+  });
+  updatePyroStatus();
+  showToast("FILAMENTS CALIBRATED & SYNCED");
+});
 
 const keys = new Set();
 const mouse = { x: 0, y: 0 };
@@ -310,6 +349,10 @@ window.addEventListener("keydown", (e) => {
   if (key === "e" && state.running) {
     tryInteract();
   }
+  if (key === "p" && state.running) {
+    const collapsed = pyrometerPanel.classList.toggle("collapsed");
+    panelToggle.textContent = collapsed ? "+" : "−";
+  }
 });
 
 window.addEventListener("keyup", (e) => {
@@ -336,6 +379,7 @@ startBtn.addEventListener("click", () => {
 
   overlay.classList.add("hidden");
   hud.classList.remove("hidden");
+  pyrometerPanel.classList.remove("hidden");
   controlsHint.classList.remove("hidden");
   requestAnimationFrame(loop);
 });
@@ -459,6 +503,23 @@ function update(dt) {
 
   batteryFill.style.width = `${state.battery.toFixed(1)}%`;
   tempValue.textContent = `${Math.round(state.temperature)}°C`;
+
+  // Update individual filament indicator tubes & readouts
+  filamentState.forEach((f, idx) => {
+    const btn = filamentButtons[idx];
+    const glow = btn.querySelector(".glow");
+    const tempEl = btn.querySelector(".f-temp");
+    if (!f.active) {
+      glow.style.height = "8%";
+      tempEl.textContent = "OFF";
+      return;
+    }
+    const wave = Math.sin(state.elapsed * 2.2 + idx * 1.3) * 4;
+    const t = Math.max(20, state.temperature + f.offset + wave);
+    const pct = Math.min(100, Math.max(12, ((t - 20) / 160) * 100));
+    glow.style.height = `${pct.toFixed(1)}%`;
+    tempEl.textContent = `${Math.round(t)}°C`;
+  });
 }
 
 function drawCaveFloor() {
