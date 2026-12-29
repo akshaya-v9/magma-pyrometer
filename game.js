@@ -49,6 +49,21 @@ const basaltRocks = [
   { rx: 0.56, ry: 0.22, r: 24 },
 ];
 
+const basaltColumns = [
+  { rx: 0.12, ry: 0.52, count: 4 },
+  { rx: 0.88, ry: 0.44, count: 5 },
+  { rx: 0.42, ry: 0.16, count: 3 },
+];
+
+const envObjects = {
+  beacon: { rx: 0.68, ry: 0.58 },
+  crate: { rx: 0.31, ry: 0.62 },
+  vents: [
+    { rx: 0.52, ry: 0.31 },
+    { rx: 0.78, ry: 0.84 },
+  ],
+};
+
 const embers = Array.from({ length: 28 }, () => ({
   x: Math.random(),
   y: Math.random(),
@@ -462,6 +477,35 @@ function drawDarkness() {
     ctx.fill();
   }
 
+  // Let the bottom-right lava channel softly illuminate the darkness
+  const channelLight = ctx.createRadialGradient(
+    viewportWidth * 0.9,
+    viewportHeight * 0.92,
+    20,
+    viewportWidth * 0.9,
+    viewportHeight * 0.92,
+    viewportWidth * 0.34
+  );
+  channelLight.addColorStop(0, "rgba(0, 0, 0, 0.92)");
+  channelLight.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = channelLight;
+  ctx.beginPath();
+  ctx.arc(viewportWidth * 0.9, viewportHeight * 0.92, viewportWidth * 0.34, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Flickering thermal beacon glow
+  if (Math.sin(state.elapsed * 4.5) > 0.1) {
+    const bx = envObjects.beacon.rx * viewportWidth;
+    const by = envObjects.beacon.ry * viewportHeight;
+    const beaconLight = ctx.createRadialGradient(bx, by, 4, bx, by, 72);
+    beaconLight.addColorStop(0, "rgba(0, 0, 0, 0.85)");
+    beaconLight.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = beaconLight;
+    ctx.beginPath();
+    ctx.arc(bx, by, 72, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   // Flashlight cone
   if (state.flashlightOn && state.battery > 0) {
     const range = 340;
@@ -481,9 +525,152 @@ function drawDarkness() {
   ctx.restore();
 }
 
+function drawLavaChannel() {
+  const w = viewportWidth;
+  const h = viewportHeight;
+  const pulse = 0.88 + Math.sin(state.elapsed * 2.1) * 0.12;
+
+  ctx.save();
+  // Glowing molten river curving along the bottom-right edge
+  ctx.beginPath();
+  ctx.moveTo(w * 0.62, h);
+  ctx.quadraticCurveTo(w * 0.78, h * 0.82, w, h * 0.72);
+  ctx.lineTo(w, h);
+  ctx.closePath();
+
+  const riverGrad = ctx.createLinearGradient(w * 0.65, h, w, h * 0.75);
+  riverGrad.addColorStop(0, `rgba(140, 26, 6, ${0.95 * pulse})`);
+  riverGrad.addColorStop(0.5, `rgba(255, 92, 20, ${0.98 * pulse})`);
+  riverGrad.addColorStop(1, `rgba(255, 210, 80, ${0.95 * pulse})`);
+  ctx.fillStyle = riverGrad;
+  ctx.fill();
+
+  // Animated bright lava current streaks
+  ctx.strokeStyle = `rgba(255, 235, 130, ${0.45 * pulse})`;
+  ctx.lineWidth = 3;
+  ctx.setLineDash([28, 32]);
+  ctx.lineDashOffset = -state.elapsed * 26;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.68, h * 0.98);
+  ctx.quadraticCurveTo(w * 0.82, h * 0.86, w * 0.99, h * 0.78);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBasaltFormations() {
+  const w = viewportWidth;
+  const h = viewportHeight;
+
+  for (const cluster of basaltColumns) {
+    const baseX = cluster.rx * w;
+    const baseY = cluster.ry * h;
+    for (let i = 0; i < cluster.count; i++) {
+      const ox = (i - cluster.count / 2) * 14;
+      const oy = (i % 2) * 8;
+      const x = baseX + ox;
+      const y = baseY + oy;
+      const colW = 14;
+      const colH = 26 + (i % 3) * 12;
+
+      // Column body
+      ctx.fillStyle = "#140e0d";
+      ctx.strokeStyle = "#33221c";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(x - colW / 2, y - colH, colW, colH);
+      ctx.strokeRect(x - colW / 2, y - colH, colW, colH);
+
+      // Hexagonal top cap
+      ctx.fillStyle = "#261b18";
+      ctx.beginPath();
+      ctx.moveTo(x - colW / 2, y - colH);
+      ctx.lineTo(x, y - colH - 6);
+      ctx.lineTo(x + colW / 2, y - colH);
+      ctx.lineTo(x, y - colH + 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+}
+
+function drawEnvironmentalObjects() {
+  const w = viewportWidth;
+  const h = viewportHeight;
+
+  // Abandoned supply crate
+  const cx = envObjects.crate.rx * w;
+  const cy = envObjects.crate.ry * h;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.18);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+  ctx.fillRect(-13, -9, 32, 24);
+  ctx.fillStyle = "#3a2618";
+  ctx.strokeStyle = "#1c110b";
+  ctx.lineWidth = 2;
+  ctx.fillRect(-16, -12, 32, 24);
+  ctx.strokeRect(-16, -12, 32, 24);
+  ctx.strokeStyle = "#5c4028";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-16, 0);
+  ctx.lineTo(16, 0);
+  ctx.moveTo(0, -12);
+  ctx.lineTo(0, 12);
+  ctx.stroke();
+  ctx.restore();
+
+  // Thermal pyrometer beacon
+  const bx = envObjects.beacon.rx * w;
+  const by = envObjects.beacon.ry * h;
+  const blink = Math.sin(state.elapsed * 4.5) > 0.1;
+  ctx.save();
+  ctx.fillStyle = "#2a2624";
+  ctx.strokeStyle = "#141110";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(bx, by, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = blink ? "#ffb74d" : "#5a2a12";
+  ctx.beginPath();
+  ctx.arc(bx, by, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Volcanic steam vents
+  for (const vent of envObjects.vents) {
+    const vx = vent.rx * w;
+    const vy = vent.ry * h;
+    ctx.fillStyle = "#0b0808";
+    ctx.strokeStyle = "#38221b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(vx, vy, 14, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Soft rising steam puff
+    const puffPhase = (state.elapsed * 0.6 + vent.rx * 3) % 1;
+    ctx.fillStyle = `rgba(180, 165, 155, ${(1 - puffPhase) * 0.16})`;
+    ctx.beginPath();
+    ctx.arc(
+      vx + Math.sin(state.elapsed + vent.ry * 8) * 6,
+      vy - puffPhase * 34,
+      8 + puffPhase * 16,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  }
+}
+
 function render() {
   drawCaveFloor();
+  drawLavaChannel();
   drawMagmaPools();
+  drawBasaltFormations();
+  drawEnvironmentalObjects();
   drawPlayer();
   drawDarkness();
   drawEmbers();
