@@ -18,6 +18,8 @@ const controlsHint = document.getElementById("controls-hint");
 const overlay = document.getElementById("overlay");
 const startBtn = document.getElementById("start-btn");
 const batteryFill = document.getElementById("battery-fill");
+const coreFill = document.getElementById("core-fill");
+const ventBtn = document.getElementById("vent-btn");
 const tempValue = document.getElementById("temp-value");
 
 const filamentColors = [
@@ -75,7 +77,19 @@ filamentButtons.forEach((btn, idx) => {
   });
 });
 
-panelToggle.addEventListener("click", () => {
+ventBtn.addEventListener("mousedown", () => {
+  state.venting = true;
+});
+window.addEventListener("mouseup", () => {
+  state.venting = false;
+});
+ventBtn.addEventListener("touchstart", (e) => {
+  e.preventDefault();
+  state.venting = true;
+});
+window.addEventListener("touchend", () => {
+  state.venting = false;
+});
   const collapsed = pyrometerPanel.classList.toggle("collapsed");
   panelToggle.textContent = collapsed ? "+" : "−";
 });
@@ -96,6 +110,9 @@ const state = {
   elapsed: 0,
   battery: 100,
   temperature: 37,
+  kilnTemp: 42,
+  coreIntegrity: 100,
+  venting: false,
   flashlightOn: true,
   flicker: 1,
   promptText: "",

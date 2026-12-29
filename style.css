@@ -81,6 +81,7 @@ body {
   background: rgba(14, 9, 8, 0.78);
   border: 1px solid rgba(255, 96, 36, 0.32);
   box-shadow: 0 0 18px rgba(0, 0, 0, 0.6);
+  pointer-events: auto;
 }
 
 .hud-right {
@@ -117,6 +118,27 @@ body {
   height: 100%;
   background: linear-gradient(90deg, #ff6a2b 0%, #f0b84d 100%);
   transition: width 0.1s linear;
+}
+
+.core-fill {
+  background: linear-gradient(90deg, #26e6b8 0%, #6ff7d6 100%);
+}
+
+#vent-btn {
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #d6fff4;
+  background: rgba(38, 230, 184, 0.12);
+  border: 1px solid rgba(38, 230, 184, 0.55);
+  cursor: pointer;
+}
+
+#vent-btn:hover,
+#vent-btn.active {
+  background: #26e6b8;
+  color: #07120f;
 }
 
 #pyrometer-panel {
