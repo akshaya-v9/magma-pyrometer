@@ -26,6 +26,9 @@ const state = {
   temperature: 37,
   flashlightOn: true,
   flicker: 1,
+  promptText: "",
+  toastText: "",
+  toastTimer: 0,
   player: {
     x: 0,
     y: 0,
@@ -59,8 +62,8 @@ const basaltColumns = [
 ];
 
 const envObjects = {
-  beacon: { rx: 0.68, ry: 0.58 },
-  crate: { rx: 0.31, ry: 0.62 },
+  beacon: { rx: 0.68, ry: 0.58, calibrated: false },
+  crate: { rx: 0.31, ry: 0.62, looted: false },
   vents: [
     { rx: 0.52, ry: 0.31 },
     { rx: 0.78, ry: 0.84 },
@@ -250,6 +253,50 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
+function showToast(text) {
+  state.toastText = text;
+  state.toastTimer = 2.6;
+}
+
+function tryInteract() {
+  const p = state.player;
+  const w = viewportWidth;
+  const h = viewportHeight;
+
+  const crateX = envObjects.crate.rx * w;
+  const crateY = envObjects.crate.ry * h;
+  if (!envObjects.crate.looted && Math.hypot(p.x - crateX, p.y - crateY) < 58) {
+    envObjects.crate.looted = true;
+    state.battery = Math.min(100, state.battery + 60);
+    state.flashlightOn = true;
+    showToast("BATTERY CELL RECOVERED (+60%)");
+    return;
+  }
+
+  const beaconX = envObjects.beacon.rx * w;
+  const beaconY = envObjects.beacon.ry * h;
+  if (!envObjects.beacon.calibrated && Math.hypot(p.x - beaconX, p.y - beaconY) < 56) {
+    envObjects.beacon.calibrated = true;
+    showToast("PYROMETER BEACON CALIBRATED");
+    return;
+  }
+}
+
+function resolveCircleCollision(px, py, pr, ox, oy, or) {
+  const dx = px - ox;
+  const dy = py - oy;
+  const dist = Math.hypot(dx, dy);
+  const minDist = pr + or;
+  if (dist > 0 && dist < minDist) {
+    const push = minDist - dist;
+    return {
+      x: px + (dx / dist) * push,
+      y: py + (dy / dist) * push,
+    };
+  }
+  return { x: px, y: py };
+}
+
 window.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
@@ -259,6 +306,9 @@ window.addEventListener("keydown", (e) => {
 
   if (key === "f" && state.running) {
     state.flashlightOn = !state.flashlightOn;
+  }
+  if (key === "e" && state.running) {
+    tryInteract();
   }
 });
 
@@ -314,6 +364,61 @@ function update(dt) {
 
   p.x = Math.max(margin + p.radius, Math.min(viewportWidth - margin - p.radius, p.x));
   p.y = Math.max(margin + p.radius, Math.min(viewportHeight - margin - p.radius, p.y));
+
+  // Solid collisions with basalt boulders
+  for (const rock of basaltRocks) {
+    const resolved = resolveCircleCollision(
+      p.x,
+      p.y,
+      p.radius,
+      rock.rx * viewportWidth,
+      rock.ry * viewportHeight,
+      rock.r * 0.92
+    );
+    p.x = resolved.x;
+    p.y = resolved.y;
+  }
+
+  // Solid collisions with basalt column clusters
+  for (const cluster of basaltColumns) {
+    const resolved = resolveCircleCollision(
+      p.x,
+      p.y,
+      p.radius,
+      cluster.rx * viewportWidth,
+      cluster.ry * viewportHeight,
+      26
+    );
+    p.x = resolved.x;
+    p.y = resolved.y;
+  }
+
+  // Solid collision with supply crate
+  const crateX = envObjects.crate.rx * viewportWidth;
+  const crateY = envObjects.crate.ry * viewportHeight;
+  const crateResolved = resolveCircleCollision(p.x, p.y, p.radius, crateX, crateY, 18);
+  p.x = crateResolved.x;
+  p.y = crateResolved.y;
+
+  // Solid collision with beacon
+  const beaconX = envObjects.beacon.rx * viewportWidth;
+  const beaconY = envObjects.beacon.ry * viewportHeight;
+  const beaconResolved = resolveCircleCollision(p.x, p.y, p.radius, beaconX, beaconY, 12);
+  p.x = beaconResolved.x;
+  p.y = beaconResolved.y;
+
+  // Interaction prompt detection
+  state.promptText = "";
+  if (!envObjects.crate.looted && Math.hypot(p.x - crateX, p.y - crateY) < 58) {
+    state.promptText = "[E] OPEN CRATE";
+  } else if (!envObjects.beacon.calibrated && Math.hypot(p.x - beaconX, p.y - beaconY) < 56) {
+    state.promptText = "[E] CALIBRATE BEACON";
+  }
+
+  if (state.toastTimer > 0) {
+    state.toastTimer = Math.max(0, state.toastTimer - dt);
+  }
+
   p.angle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
 
   // Flashlight battery drain & horror-style flicker
@@ -768,7 +873,7 @@ function drawEnvironmentalObjects() {
   // Thermal pyrometer beacon
   const bx = envObjects.beacon.rx * w;
   const by = envObjects.beacon.ry * h;
-  const blink = Math.sin(state.elapsed * 4.5) > 0.1;
+  const blink = envObjects.beacon.calibrated || Math.sin(state.elapsed * 4.5) > 0.1;
   ctx.save();
   ctx.fillStyle = "#2a2624";
   ctx.strokeStyle = "#141110";
@@ -777,7 +882,7 @@ function drawEnvironmentalObjects() {
   ctx.arc(bx, by, 10, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = blink ? "#ffb74d" : "#5a2a12";
+  ctx.fillStyle = envObjects.beacon.calibrated ? "#4de8b0" : blink ? "#ffb74d" : "#5a2a12";
   ctx.beginPath();
   ctx.arc(bx, by, 4, 0, Math.PI * 2);
   ctx.fill();
@@ -810,6 +915,42 @@ function drawEnvironmentalObjects() {
   }
 }
 
+function drawInteractionUI() {
+  if (state.promptText) {
+    const p = state.player;
+    ctx.save();
+    ctx.font = '12px "Courier New", Courier, monospace';
+    ctx.textAlign = "center";
+    const tw = ctx.measureText(state.promptText).width + 18;
+    ctx.fillStyle = "rgba(12, 8, 7, 0.85)";
+    ctx.strokeStyle = "rgba(255, 110, 50, 0.7)";
+    ctx.lineWidth = 1;
+    ctx.fillRect(p.x - tw / 2, p.y - 46, tw, 22);
+    ctx.strokeRect(p.x - tw / 2, p.y - 46, tw, 22);
+    ctx.fillStyle = "#ffe5cc";
+    ctx.fillText(state.promptText, p.x, p.y - 31);
+    ctx.restore();
+  }
+
+  if (state.toastTimer > 0 && state.toastText) {
+    const alpha = Math.min(1, state.toastTimer * 1.4);
+    ctx.save();
+    ctx.font = '13px "Courier New", Courier, monospace';
+    ctx.textAlign = "center";
+    const tw = ctx.measureText(state.toastText).width + 26;
+    const tx = viewportWidth / 2;
+    const ty = 74;
+    ctx.fillStyle = `rgba(14, 9, 8, ${(0.88 * alpha).toFixed(2)})`;
+    ctx.strokeStyle = `rgba(255, 110, 50, ${(0.65 * alpha).toFixed(2)})`;
+    ctx.lineWidth = 1;
+    ctx.fillRect(tx - tw / 2, ty - 18, tw, 28);
+    ctx.strokeRect(tx - tw / 2, ty - 18, tw, 28);
+    ctx.fillStyle = `rgba(255, 226, 190, ${alpha.toFixed(2)})`;
+    ctx.fillText(state.toastText, tx, ty + 1);
+    ctx.restore();
+  }
+}
+
 function render() {
   drawCaveFloor();
   drawLavaChannel();
@@ -820,6 +961,7 @@ function render() {
   drawDarkness();
   drawHorrorAtmosphere();
   drawEmbers();
+  drawInteractionUI();
 }
 
 function loop(now) {
