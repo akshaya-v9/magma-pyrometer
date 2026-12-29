@@ -194,6 +194,18 @@ body {
   opacity: 0.42;
 }
 
+.filament.matched {
+  border-color: #4de8b0;
+  box-shadow: 0 0 10px rgba(77, 232, 176, 0.35);
+}
+
+.target-swatch {
+  width: 22px;
+  height: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: #ff5722;
+}
+
 .tube {
   position: relative;
   width: 14px;

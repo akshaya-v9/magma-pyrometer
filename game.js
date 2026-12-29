@@ -20,25 +20,60 @@ const startBtn = document.getElementById("start-btn");
 const batteryFill = document.getElementById("battery-fill");
 const tempValue = document.getElementById("temp-value");
 
-const filamentState = [
-  { active: true, offset: 0 },
-  { active: true, offset: 12 },
-  { active: true, offset: -6 },
-  { active: true, offset: 24 },
+const filamentColors = [
+  { name: "EMBER", hex: "#ff5722" },
+  { name: "AMBER", hex: "#ffb300" },
+  { name: "CRIMSON", hex: "#e53935" },
+  { name: "TEAL", hex: "#26e6b8" },
 ];
+
+const filamentState = [
+  { colorIdx: 0, targetIdx: 1, offset: 0 },
+  { colorIdx: 1, targetIdx: 3, offset: 12 },
+  { colorIdx: 2, targetIdx: 0, offset: -6 },
+  { colorIdx: 3, targetIdx: 2, offset: 24 },
+];
+
+function applyFilamentColors() {
+  let matched = 0;
+  filamentState.forEach((f, idx) => {
+    const btn = filamentButtons[idx];
+    const swatch = btn.querySelector(".target-swatch");
+    const glow = btn.querySelector(".glow");
+    const cur = filamentColors[f.colorIdx];
+    const tgt = filamentColors[f.targetIdx];
+
+    swatch.style.background = tgt.hex;
+    glow.style.background = `linear-gradient(180deg, #fff6d6 0%, ${cur.hex} 50%, #240c08 100%)`;
+    glow.style.boxShadow = `0 0 12px ${cur.hex}`;
+
+    const isMatch = f.colorIdx === f.targetIdx;
+    btn.classList.toggle("matched", isMatch);
+    if (isMatch) matched += 1;
+  });
+  pyroStatus.textContent = `${matched} / ${filamentState.length} MATCHED`;
+  return matched;
+}
+
+function randomizeTargets() {
+  filamentState.forEach((f) => {
+    f.targetIdx = Math.floor(Math.random() * filamentColors.length);
+  });
+  applyFilamentColors();
+}
 
 filamentButtons.forEach((btn, idx) => {
   btn.addEventListener("click", () => {
-    filamentState[idx].active = !filamentState[idx].active;
-    btn.classList.toggle("off", !filamentState[idx].active);
-    updatePyroStatus();
+    const f = filamentState[idx];
+    f.colorIdx = (f.colorIdx + 1) % filamentColors.length;
+    const matched = applyFilamentColors();
+    if (matched === filamentState.length) {
+      state.battery = Math.min(100, state.battery + 20);
+      showToast("SPECTRUM MATCHED! (+20% BATTERY)");
+      setTimeout(randomizeTargets, 700);
+    }
   });
 });
-
-function updatePyroStatus() {
-  const activeCount = filamentState.filter((f) => f.active).length;
-  pyroStatus.textContent = `${activeCount} / ${filamentState.length} ACTIVE`;
-}
 
 panelToggle.addEventListener("click", () => {
   const collapsed = pyrometerPanel.classList.toggle("collapsed");
@@ -46,13 +81,11 @@ panelToggle.addEventListener("click", () => {
 });
 
 calibrateBtn.addEventListener("click", () => {
-  filamentState.forEach((f, idx) => {
-    f.active = true;
-    filamentButtons[idx].classList.remove("off");
-  });
-  updatePyroStatus();
-  showToast("FILAMENTS CALIBRATED & SYNCED");
+  randomizeTargets();
+  showToast("NEW TARGET SPECTRUM SET");
 });
+
+applyFilamentColors();
 
 const keys = new Set();
 const mouse = { x: 0, y: 0 };
@@ -509,14 +542,9 @@ function update(dt) {
     const btn = filamentButtons[idx];
     const glow = btn.querySelector(".glow");
     const tempEl = btn.querySelector(".f-temp");
-    if (!f.active) {
-      glow.style.height = "8%";
-      tempEl.textContent = "OFF";
-      return;
-    }
     const wave = Math.sin(state.elapsed * 2.2 + idx * 1.3) * 4;
     const t = Math.max(20, state.temperature + f.offset + wave);
-    const pct = Math.min(100, Math.max(12, ((t - 20) / 160) * 100));
+    const pct = Math.min(100, Math.max(18, ((t - 20) / 160) * 100));
     glow.style.height = `${pct.toFixed(1)}%`;
     tempEl.textContent = `${Math.round(t)}°C`;
   });
