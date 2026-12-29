@@ -763,27 +763,28 @@ function drawPlayer() {
 function drawDarkness() {
   const p = state.player;
   ctx.save();
-  ctx.fillStyle = "rgba(4, 3, 4, 0.88)";
+  // Near-total darkness outside the spotlight cone
+  ctx.fillStyle = "rgba(3, 2, 3, 0.97)";
   ctx.fillRect(0, 0, viewportWidth, viewportHeight);
 
   ctx.globalCompositeOperation = "destination-out";
 
-  // Soft personal aura around the player
-  const aura = ctx.createRadialGradient(p.x, p.y, 10, p.x, p.y, 90);
-  aura.addColorStop(0, "rgba(0, 0, 0, 0.95)");
+  // Tight personal aura so the explorer remains dimly visible
+  const aura = ctx.createRadialGradient(p.x, p.y, 8, p.x, p.y, 48);
+  aura.addColorStop(0, "rgba(0, 0, 0, 0.92)");
   aura.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(p.x, p.y, 90, 0, Math.PI * 2);
+  ctx.arc(p.x, p.y, 48, 0, Math.PI * 2);
   ctx.fill();
 
-  // Let magma pools faintly pierce the darkness
+  // Faint glow from magma pools piercing the darkness
   for (const pool of magmaPools) {
     const x = pool.rx * viewportWidth;
     const y = pool.ry * viewportHeight;
-    const r = Math.max(pool.rw * viewportWidth, pool.rh * viewportHeight) * 1.65;
-    const magmaLight = ctx.createRadialGradient(x, y, 8, x, y, r);
-    magmaLight.addColorStop(0, "rgba(0, 0, 0, 0.9)");
+    const r = Math.max(pool.rw * viewportWidth, pool.rh * viewportHeight) * 1.15;
+    const magmaLight = ctx.createRadialGradient(x, y, 4, x, y, r);
+    magmaLight.addColorStop(0, "rgba(0, 0, 0, 0.55)");
     magmaLight.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = magmaLight;
     ctx.beginPath();
@@ -791,43 +792,43 @@ function drawDarkness() {
     ctx.fill();
   }
 
-  // Let the bottom-right lava channel softly illuminate the darkness
+  // Faint glow from the bottom-right lava channel
   const channelLight = ctx.createRadialGradient(
     viewportWidth * 0.9,
     viewportHeight * 0.92,
-    20,
+    12,
     viewportWidth * 0.9,
     viewportHeight * 0.92,
-    viewportWidth * 0.34
+    viewportWidth * 0.22
   );
-  channelLight.addColorStop(0, "rgba(0, 0, 0, 0.92)");
+  channelLight.addColorStop(0, "rgba(0, 0, 0, 0.6)");
   channelLight.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = channelLight;
   ctx.beginPath();
-  ctx.arc(viewportWidth * 0.9, viewportHeight * 0.92, viewportWidth * 0.34, 0, Math.PI * 2);
+  ctx.arc(viewportWidth * 0.9, viewportHeight * 0.92, viewportWidth * 0.22, 0, Math.PI * 2);
   ctx.fill();
 
-  // Flickering thermal beacon glow
+  // Subtle thermal beacon pulse
   if (Math.sin(state.elapsed * 4.5) > 0.1) {
     const bx = envObjects.beacon.rx * viewportWidth;
     const by = envObjects.beacon.ry * viewportHeight;
-    const beaconLight = ctx.createRadialGradient(bx, by, 4, bx, by, 72);
-    beaconLight.addColorStop(0, "rgba(0, 0, 0, 0.85)");
+    const beaconLight = ctx.createRadialGradient(bx, by, 2, bx, by, 44);
+    beaconLight.addColorStop(0, "rgba(0, 0, 0, 0.65)");
     beaconLight.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = beaconLight;
     ctx.beginPath();
-    ctx.arc(bx, by, 72, 0, Math.PI * 2);
+    ctx.arc(bx, by, 44, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Rotating flashlight spotlight cone (follows controlled circular movement)
+  // Restricted visibility spotlight cone (follows controlled circular movement)
   if (state.flashlightOn && state.battery > 0 && state.flicker > 0.05) {
     const beamAngle = state.spotlight.angle;
-    const range = 340 * (0.85 + state.flicker * 0.15);
-    const spread = Math.PI / 6;
-    const beam = ctx.createRadialGradient(p.x, p.y, 12, p.x, p.y, range);
+    const range = 330 * (0.85 + state.flicker * 0.15);
+    const spread = Math.PI / 7;
+    const beam = ctx.createRadialGradient(p.x, p.y, 10, p.x, p.y, range);
     beam.addColorStop(0, `rgba(0, 0, 0, ${state.flicker.toFixed(2)})`);
-    beam.addColorStop(0.7, `rgba(0, 0, 0, ${(0.82 * state.flicker).toFixed(2)})`);
+    beam.addColorStop(0.65, `rgba(0, 0, 0, ${(0.92 * state.flicker).toFixed(2)})`);
     beam.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = beam;
     ctx.beginPath();
