@@ -1014,26 +1014,88 @@ function drawEnvironmentalObjects() {
   ctx.fill();
   ctx.restore();
 
-  // Volcanic steam vents
-  for (const vent of envObjects.vents) {
+  // Animated basalt vents with periodic crusting effects
+  for (let vi = 0; vi < envObjects.vents.length; vi++) {
+    const vent = envObjects.vents[vi];
     const vx = vent.rx * w;
     const vy = vent.ry * h;
-    ctx.fillStyle = "#0b0808";
-    ctx.strokeStyle = "#38221b";
+
+    // 4.5s repeating cycle offset per vent
+    const cycle = (state.elapsed + vi * 2.1) % 4.5;
+    const building = cycle > 1.8 && cycle <= 2.6;
+    const erupting = cycle > 2.6;
+    const burstT = erupting ? (cycle - 2.6) / 1.9 : 0; // 0 -> 1 over burst & cooling phase
+
+    // Subtle tremor during pressure build-up
+    const jx = building ? Math.sin(state.elapsed * 42) * 1.4 : 0;
+    const jy = building ? Math.cos(state.elapsed * 38) * 1.0 : 0;
+
+    // Outer cooled basalt mound
+    ctx.fillStyle = "#120c0b";
+    ctx.strokeStyle = "#3a251d";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(vx, vy, 14, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(vx + jx, vy + jy, 19, 13, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Soft rising steam puff
-    const puffPhase = (state.elapsed * 0.6 + vent.rx * 3) % 1;
-    ctx.fillStyle = `rgba(180, 165, 155, ${(1 - puffPhase) * 0.16})`;
+    // Inner vent throat (glows hot before/during eruption)
+    const heatAlpha = building
+      ? (cycle - 1.8) / 0.8
+      : erupting
+        ? Math.max(0.15, 1 - burstT * 1.1)
+        : 0.15;
+    const throatGrad = ctx.createRadialGradient(vx + jx, vy + jy, 1, vx + jx, vy + jy, 13);
+    throatGrad.addColorStop(0, `rgba(255, 200, 90, ${heatAlpha.toFixed(2)})`);
+    throatGrad.addColorStop(0.55, `rgba(255, 76, 20, ${(heatAlpha * 0.85).toFixed(2)})`);
+    throatGrad.addColorStop(1, "#0b0808");
+    ctx.fillStyle = throatGrad;
+    ctx.beginPath();
+    ctx.ellipse(vx + jx, vy + jy, 12, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Periodic expanding crusting ring & cooling basalt shards
+    if (erupting) {
+      const ringR = 14 + burstT * 30;
+      const cool = Math.min(1, burstT * 1.4); // transitions from molten orange to dark basalt crust
+      const rCol = Math.round(255 - cool * 215);
+      const gCol = Math.round(115 - cool * 88);
+      const bCol = Math.round(30 - cool * 10);
+      const ringAlpha = Math.max(0, 1 - burstT);
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${(ringAlpha * 0.9).toFixed(2)})`;
+      ctx.lineWidth = 3 - burstT * 1.5;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.ellipse(vx, vy, ringR, ringR * 0.68, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Flying/settling crust flakes
+      ctx.setLineDash([]);
+      const shards = 6;
+      for (let s = 0; s < shards; s++) {
+        const a = (s / shards) * Math.PI * 2 + vi * 0.7;
+        const dist = 12 + burstT * (22 + (s % 2) * 10);
+        const sx = vx + Math.cos(a) * dist;
+        const sy = vy + Math.sin(a) * dist * 0.68 - Math.sin(burstT * Math.PI) * 10;
+        ctx.fillStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${(ringAlpha * 0.95).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2 + (s % 2) * 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Soft rising steam/ash puffs
+    const puffPhase = (state.elapsed * 0.65 + vent.rx * 3) % 1;
+    const puffAlpha = (1 - puffPhase) * (erupting ? 0.28 : 0.14);
+    ctx.fillStyle = `rgba(185, 168, 156, ${puffAlpha.toFixed(2)})`;
     ctx.beginPath();
     ctx.arc(
       vx + Math.sin(state.elapsed + vent.ry * 8) * 6,
-      vy - puffPhase * 34,
-      8 + puffPhase * 16,
+      vy - puffPhase * (erupting ? 46 : 30),
+      8 + puffPhase * (erupting ? 20 : 14),
       0,
       Math.PI * 2
     );
