@@ -551,7 +551,7 @@ function update(dt) {
     state.flicker = 0;
   }
 
-  // Ambient pyrometer reading rises near magma pools
+  // Ambient pyrometer reading rises near magma pools & from misaligned filaments
   let nearestHeat = 37;
   for (const pool of magmaPools) {
     const px = pool.rx * viewportWidth;
@@ -560,7 +560,28 @@ function update(dt) {
     const heat = Math.max(0, 1 - dist / 260) * 140;
     nearestHeat = Math.max(nearestHeat, 37 + heat);
   }
+  const unmatchedCount = filamentState.filter((f) => f.colorIdx !== f.targetIdx).length;
+  const ventingActive = state.venting || keys.has("q");
+  ventBtn.classList.toggle("active", ventingActive);
+
   state.temperature += (nearestHeat - state.temperature) * Math.min(1, dt * 4);
+  state.temperature += unmatchedCount * 1.4 * dt;
+  if (ventingActive) {
+    state.temperature = Math.max(30, state.temperature - 36 * dt);
+  }
+
+  // Fragile core integrity regulation (safe below 95°C)
+  if (state.temperature > 95) {
+    state.coreIntegrity = Math.max(0, state.coreIntegrity - ((state.temperature - 95) * 0.45 + 6) * dt);
+    if (state.coreIntegrity === 0) {
+      state.coreIntegrity = 100;
+      state.temperature = 42;
+      randomizeTargets();
+      showToast("CORE OVERHEATED! RESETTING PUZZLE");
+    }
+  } else {
+    state.coreIntegrity = Math.min(100, state.coreIntegrity + 5 * dt);
+  }
 
   // Rising embers
   for (const e of embers) {
@@ -573,6 +594,13 @@ function update(dt) {
   }
 
   batteryFill.style.width = `${state.battery.toFixed(1)}%`;
+  coreFill.style.width = `${state.coreIntegrity.toFixed(1)}%`;
+  coreFill.style.background =
+    state.coreIntegrity < 35
+      ? "linear-gradient(90deg, #e53935 0%, #ff7043 100%)"
+      : state.temperature > 85
+        ? "linear-gradient(90deg, #ff9800 0%, #ffd54f 100%)"
+        : "linear-gradient(90deg, #26e6b8 0%, #6ff7d6 100%)";
   tempValue.textContent = `${Math.round(state.temperature)}°C`;
 
   // Update individual filament indicator tubes & readouts
