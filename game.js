@@ -15,6 +15,7 @@ const calibrateBtn = document.getElementById("calibrate-btn");
 const pyroStatus = document.getElementById("pyro-status");
 const filamentButtons = Array.from(document.querySelectorAll(".filament"));
 const controlsHint = document.getElementById("controls-hint");
+const objectiveBanner = document.getElementById("objective-banner");
 const overlay = document.getElementById("overlay");
 const startBtn = document.getElementById("start-btn");
 const batteryFill = document.getElementById("battery-fill");
@@ -72,6 +73,7 @@ filamentButtons.forEach((btn, idx) => {
     if (matched === filamentState.length) {
       state.battery = Math.min(100, state.battery + 20);
       showToast("SPECTRUM MATCHED! (+20% BATTERY)");
+      objectiveBanner.textContent = "LEVEL 1 COMPLETE — PYROMETER STABILIZED";
       setTimeout(randomizeTargets, 700);
     }
   });
@@ -374,6 +376,7 @@ function tryInteract() {
   if (!envObjects.beacon.calibrated && Math.hypot(p.x - beaconX, p.y - beaconY) < 56) {
     envObjects.beacon.calibrated = true;
     showToast("PYROMETER BEACON CALIBRATED");
+    objectiveBanner.textContent = "OBJECTIVE: Match all 4 filament colors on the pyrometer panel";
     return;
   }
 }
@@ -440,6 +443,7 @@ startBtn.addEventListener("click", () => {
 
   overlay.classList.add("hidden");
   hud.classList.remove("hidden");
+  objectiveBanner.classList.remove("hidden");
   pyrometerPanel.classList.remove("hidden");
   controlsHint.classList.remove("hidden");
   requestAnimationFrame(loop);
