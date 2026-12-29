@@ -1,6 +1,10 @@
 const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 
+// Offscreen cache for the detailed lava tube background
+const bgCanvas = document.createElement("canvas");
+const bgCtx = bgCanvas.getContext("2d");
+
 let viewportWidth = window.innerWidth;
 let viewportHeight = window.innerHeight;
 
@@ -53,6 +57,161 @@ const embers = Array.from({ length: 28 }, () => ({
   phase: Math.random() * Math.PI * 2,
 }));
 
+// Deterministic pseudo-random helper so rock details don't flicker on resize
+function mulberry32(seed) {
+  let a = seed;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function drawPolygon(targetCtx, points) {
+  targetCtx.beginPath();
+  targetCtx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) {
+    targetCtx.lineTo(points[i].x, points[i].y);
+  }
+  targetCtx.closePath();
+}
+
+function buildLavaTubeBackground() {
+  const w = viewportWidth;
+  const h = viewportHeight;
+  bgCanvas.width = w;
+  bgCanvas.height = h;
+  const rand = mulberry32(4207);
+
+  // 1. Deep lava-tube gradient floor
+  const floorGrad = bgCtx.createLinearGradient(0, 0, 0, h);
+  floorGrad.addColorStop(0, "#090606");
+  floorGrad.addColorStop(0.22, "#150e0c");
+  floorGrad.addColorStop(0.5, "#1e1310");
+  floorGrad.addColorStop(0.78, "#140d0c");
+  floorGrad.addColorStop(1, "#080505");
+  bgCtx.fillStyle = floorGrad;
+  bgCtx.fillRect(0, 0, w, h);
+
+  // 2. Curved perspective ribbing to give a tunnel/lava-tube feel
+  for (let i = 0; i < 10; i++) {
+    const x = (i / 9) * w;
+    bgCtx.strokeStyle = i % 2 === 0 ? "rgba(5, 3, 3, 0.55)" : "rgba(255, 92, 34, 0.035)";
+    bgCtx.lineWidth = i % 2 === 0 ? 18 : 2;
+    bgCtx.beginPath();
+    bgCtx.moveTo(x + (rand() - 0.5) * 40, 0);
+    bgCtx.quadraticCurveTo(w / 2 + (x - w / 2) * 1.15, h / 2, x + (rand() - 0.5) * 40, h);
+    bgCtx.stroke();
+  }
+
+  // 3. Textured basalt pebbles and surface striations across the floor
+  for (let i = 0; i < 240; i++) {
+    const px = rand() * w;
+    const py = 54 + rand() * (h - 108);
+    const pr = 2 + rand() * 14;
+    const shade = Math.floor(14 + rand() * 20);
+    bgCtx.fillStyle = `rgba(${shade + 8}, ${shade + 1}, ${shade}, ${0.28 + rand() * 0.35})`;
+    bgCtx.beginPath();
+    bgCtx.ellipse(px, py, pr * (1 + rand() * 0.7), pr * 0.6, rand() * Math.PI, 0, Math.PI * 2);
+    bgCtx.fill();
+  }
+
+  // 4. Subtle glowing hairline magma fissures in the cooled basalt floor
+  bgCtx.lineCap = "round";
+  bgCtx.lineJoin = "round";
+  for (let i = 0; i < 14; i++) {
+    let cx = rand() * w;
+    let cy = 70 + rand() * (h - 140);
+    const pts = [{ x: cx, y: cy }];
+    const steps = 4 + Math.floor(rand() * 5);
+    for (let s = 0; s < steps; s++) {
+      cx += (rand() - 0.5) * 90;
+      cy += (rand() - 0.5) * 45;
+      pts.push({ x: cx, y: cy });
+    }
+
+    bgCtx.beginPath();
+    bgCtx.moveTo(pts[0].x, pts[0].y);
+    for (let p = 1; p < pts.length; p++) bgCtx.lineTo(pts[p].x, pts[p].y);
+    bgCtx.strokeStyle = "rgba(255, 74, 18, 0.18)";
+    bgCtx.lineWidth = 4;
+    bgCtx.stroke();
+
+    bgCtx.strokeStyle = "rgba(255, 160, 60, 0.35)";
+    bgCtx.lineWidth = 1.2;
+    bgCtx.stroke();
+  }
+
+  // 5. Layered dark basalt rock walls along top and bottom of the lava tube
+  const drawWall = (isTop) => {
+    const layers = [
+      { depth: 76, color: "#140d0c", stroke: "#2b1b16", jag: 22 },
+      { depth: 52, color: "#0d0908", stroke: "#221512", jag: 18 },
+      { depth: 30, color: "#070505", stroke: "#180f0e", jag: 12 },
+    ];
+    for (const layer of layers) {
+      const pts = [];
+      pts.push({ x: 0, y: isTop ? 0 : h });
+      pts.push({ x: w, y: isTop ? 0 : h });
+      const segs = Math.max(18, Math.floor(w / 46));
+      for (let i = segs; i >= 0; i--) {
+        const x = (i / segs) * w;
+        const offset = layer.depth + (rand() - 0.3) * layer.jag;
+        pts.push({ x, y: isTop ? offset : h - offset });
+      }
+      drawPolygon(bgCtx, pts);
+      bgCtx.fillStyle = layer.color;
+      bgCtx.fill();
+      bgCtx.strokeStyle = layer.stroke;
+      bgCtx.lineWidth = 2;
+      bgCtx.stroke();
+    }
+  };
+  drawWall(true);
+  drawWall(false);
+
+  // 6. Faceted dark basalt rock formations (boulders)
+  for (const rock of basaltRocks) {
+    const cx = rock.rx * w;
+    const cy = rock.ry * h;
+    const r = rock.r;
+    const sides = 7;
+    const outer = [];
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2 + rand() * 0.35;
+      const dist = r * (0.78 + rand() * 0.34);
+      outer.push({ x: cx + Math.cos(a) * dist, y: cy + Math.sin(a) * dist });
+    }
+
+    // Drop shadow
+    bgCtx.save();
+    bgCtx.translate(5, 7);
+    drawPolygon(bgCtx, outer);
+    bgCtx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    bgCtx.fill();
+    bgCtx.restore();
+
+    // Base rock body
+    drawPolygon(bgCtx, outer);
+    bgCtx.fillStyle = "#16100f";
+    bgCtx.fill();
+    bgCtx.strokeStyle = "#30201a";
+    bgCtx.lineWidth = 2;
+    bgCtx.stroke();
+
+    // Inner bevel/highlight facet
+    const inner = outer.map((pt) => ({
+      x: cx + (pt.x - cx) * 0.55 - 2,
+      y: cy + (pt.y - cy) * 0.55 - 2,
+    }));
+    drawPolygon(bgCtx, inner);
+    bgCtx.fillStyle = "#221917";
+    bgCtx.fill();
+  }
+}
+
 function resize() {
   const dpr = window.devicePixelRatio || 1;
   viewportWidth = window.innerWidth;
@@ -61,6 +220,8 @@ function resize() {
   canvas.width = Math.floor(viewportWidth * dpr);
   canvas.height = Math.floor(viewportHeight * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  buildLavaTubeBackground();
 
   if (!state.running) {
     state.player.x = viewportWidth / 2;
@@ -158,34 +319,7 @@ function update(dt) {
 }
 
 function drawCaveFloor() {
-  const grad = ctx.createRadialGradient(
-    viewportWidth / 2,
-    viewportHeight / 2,
-    40,
-    viewportWidth / 2,
-    viewportHeight / 2,
-    Math.max(viewportWidth, viewportHeight) * 0.65
-  );
-  grad.addColorStop(0, "#1c1311");
-  grad.addColorStop(0.65, "#120c0b");
-  grad.addColorStop(1, "#090606");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, viewportWidth, viewportHeight);
-
-  // Subtle volcanic floor tiles/cracks grid
-  const step = 72;
-  ctx.strokeStyle = "rgba(255, 110, 50, 0.045)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let x = 0; x < viewportWidth; x += step) {
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, viewportHeight);
-  }
-  for (let y = 0; y < viewportHeight; y += step) {
-    ctx.moveTo(0, y);
-    ctx.lineTo(viewportWidth, y);
-  }
-  ctx.stroke();
+  ctx.drawImage(bgCanvas, 0, 0, viewportWidth, viewportHeight);
 }
 
 function drawMagmaPools() {
@@ -350,7 +484,6 @@ function drawDarkness() {
 function render() {
   drawCaveFloor();
   drawMagmaPools();
-  drawCaveWalls();
   drawPlayer();
   drawDarkness();
   drawEmbers();
