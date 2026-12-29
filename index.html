@@ -3,30 +3,44 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Magma Pyrometer — 2D Horror Game</title>
+  <title>Magma Pyrometer — Volcanic Cave</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="game-container">
-    <canvas id="game-canvas" width="1280" height="720" aria-label="Magma Pyrometer game canvas">
+    <canvas id="game-canvas" width="1280" height="720" aria-label="Magma Pyrometer volcanic cave canvas">
       Your browser does not support HTML5 Canvas.
     </canvas>
 
+    <div id="vignette" aria-hidden="true"></div>
+
     <div id="hud" class="hidden">
-      <div class="hud-item">
-        <span class="label">BATTERY</span>
-        <div class="bar"><div id="battery-fill" class="fill"></div></div>
+      <div class="hud-panel">
+        <div class="hud-item">
+          <span class="label">BATTERY</span>
+          <div class="bar"><div id="battery-fill" class="fill"></div></div>
+        </div>
+        <div class="hud-item">
+          <span class="label">TEMP</span>
+          <span id="temp-value" class="value">37°C</span>
+        </div>
       </div>
-      <div class="hud-item">
-        <span class="label">TEMP</span>
-        <span id="temp-value">37°C</span>
+
+      <div class="hud-panel hud-right">
+        <span class="label">ZONE</span>
+        <span class="value">BASALT CAVERN 01</span>
       </div>
     </div>
 
+    <div id="controls-hint" class="hidden">
+      WASD / ARROWS: Move &nbsp;&middot;&nbsp; MOUSE: Aim &nbsp;&middot;&nbsp; F: Flashlight
+    </div>
+
     <div id="overlay">
+      <p class="eyebrow">THERMAL SECTOR &minus;420M</p>
       <h1>MAGMA PYROMETER</h1>
-      <p class="subtitle">WASD / Arrow Keys to move &middot; Mouse to aim flashlight &middot; F to toggle light</p>
-      <button id="start-btn" type="button">PLAY</button>
+      <p class="subtitle">Explore the dark volcanic cavern. Watch the heat rise.</p>
+      <button id="start-btn" type="button">ENTER CAVERN</button>
     </div>
   </div>
 
