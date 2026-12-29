@@ -29,9 +29,11 @@ const state = {
   player: {
     x: 0,
     y: 0,
-    radius: 14,
+    radius: 15,
     speed: 190,
     angle: 0,
+    walkPhase: 0,
+    isMoving: false,
   },
 };
 
@@ -297,6 +299,10 @@ function update(dt) {
     const len = Math.hypot(dx, dy);
     p.x += (dx / len) * p.speed * dt;
     p.y += (dy / len) * p.speed * dt;
+    p.isMoving = true;
+    p.walkPhase += dt * 11;
+  } else {
+    p.isMoving = false;
   }
 
   p.x = Math.max(margin + p.radius, Math.min(viewportWidth - margin - p.radius, p.x));
@@ -444,15 +450,78 @@ function drawEmbers() {
 
 function drawPlayer() {
   const p = state.player;
+  const stride = p.isMoving ? Math.sin(p.walkPhase) * 4.5 : 0;
+  const bob = p.isMoving ? Math.abs(Math.sin(p.walkPhase)) * 1.2 : 0;
+
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(p.angle);
-  ctx.fillStyle = "#d8c8b8";
+
+  // Ground contact shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
   ctx.beginPath();
-  ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+  ctx.ellipse(-2, 2, 16, 13, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#ff5722";
-  ctx.fillRect(4, -3, 12, 6);
+
+  // Animated boots / feet
+  ctx.fillStyle = "#1d1714";
+  ctx.beginPath();
+  ctx.ellipse(stride, -7, 5, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(-stride, 7, 5, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Explorer backpack with thermal canister
+  ctx.fillStyle = "#3e3026";
+  ctx.strokeStyle = "#1a130f";
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(-15, -8, 9, 16);
+  ctx.strokeRect(-15, -8, 9, 16);
+  ctx.fillStyle = "#ff6e32";
+  ctx.fillRect(-13, -4, 4, 8);
+
+  // Shoulders / heat-resistant jacket
+  ctx.fillStyle = "#5f5244";
+  ctx.strokeStyle = "#1e1713";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(-1, 0, 9 + bob * 0.3, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Extended right arm holding the pyrometer / flashlight
+  ctx.fillStyle = "#7a6856";
+  ctx.fillRect(2, 5, 13, 5);
+  ctx.fillStyle = "#2b2a29";
+  ctx.fillRect(11, 4, 9, 6);
+  ctx.fillStyle = state.flashlightOn && state.battery > 0 ? "#ffe0a3" : "#403832";
+  ctx.fillRect(19, 5, 2.5, 4);
+
+  // Left arm steadying
+  ctx.fillStyle = "#6c5b4a";
+  ctx.fillRect(2, -9, 9, 4.5);
+
+  // Explorer helmet
+  ctx.fillStyle = "#c8a96e";
+  ctx.strokeStyle = "#3b2f1c";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Helmet ridge & glowing headlamp lens
+  ctx.strokeStyle = "#e3c88d";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-4, 0);
+  ctx.lineTo(5, 0);
+  ctx.stroke();
+
+  ctx.fillStyle = state.flashlightOn && state.battery > 0 ? "#fff1c2" : "#3a3530";
+  ctx.beginPath();
+  ctx.arc(7.5, 0, 2.6, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.restore();
 }
 
