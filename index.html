@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magma Pyrometer — 2D Horror Game</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <div id="hud" class="hidden">
+      <div class="hud-item">
+        <span class="label">BATTERY</span>
+        <div class="bar"><div id="battery-fill" class="fill"></div></div>
+      </div>
+      <div class="hud-item">
+        <span class="label">TEMP</span>
+        <span id="temp-value">37°C</span>
+      </div>
+    </div>
+
+    <div id="overlay">
+      <h1>MAGMA PYROMETER</h1>
+      <p class="subtitle">WASD / Arrow Keys to move &middot; Mouse to aim flashlight &middot; F to toggle light</p>
+      <button id="start-btn" type="button">PLAY</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
